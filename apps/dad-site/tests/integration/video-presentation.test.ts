@@ -38,7 +38,8 @@ const POEM = {
 	slug: `${FIXTURE_PREFIX}poem-${SUFFIX}`,
 	title: `Video Fixture Poem ${SUFFIX}`,
 	excerpt: `Video fixture poem excerpt ${SUFFIX}.`,
-	videoUrl: STREAM_URL,
+	// A bare embed URL must work without a poster or any other query parameters.
+	videoUrl: STREAM_URL.split('?')[0],
 };
 const NOVEL = {
 	slug: `${FIXTURE_PREFIX}novel-${SUFFIX}`,
@@ -329,7 +330,8 @@ describe('video presentation — server-rendered HTML', () => {
 		const source = readFileSync(join(POETRY_DIR, `${slug}.md`), 'utf8');
 		const frontmatter = parseDocument(source.slice(4, source.indexOf('\n---', 4))).toJS();
 		const title = 'Charles Slater 1932-2022';
-		// Read the authored URL so editorial changes to the poster do not stale this regression.
+		// Preserve the authored URL exactly. Query parameters are optional, including poster;
+		// adding, changing or removing them must not stale this regression.
 		expect(typeof frontmatter.videoUrl).toBe('string');
 		const url = new URL(frontmatter.videoUrl);
 		expect(url.protocol).toBe('https:');
