@@ -5,7 +5,7 @@ import { createServer } from 'node:net';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { globSync } from 'tinyglobby';
-import { ELEMENT_NODE, parse, renderSync, walkSync, type ElementNode, type Node } from 'ultrahtml';
+import { ELEMENT_NODE, parse, walkSync, type ElementNode, type Node } from 'ultrahtml';
 import { parseDocument } from 'yaml';
 import { getDecorativeImageForTag } from '../../src/utils/decorativeImages';
 
@@ -165,22 +165,6 @@ describe('poetry decorative images end-to-end', () => {
 			'/poetry/tags/moving',
 			'/poetry/tags/time',
 		]);
-	});
-
-	it('preserves the memorial video markup without requesting it', async () => {
-		const document = await page('/poetry/charles-slater-1932-2022');
-		const iframes = elements(document, 'iframe');
-		expect(iframes.length).toBe(1);
-		const iframe = iframes[0];
-		expect(iframe.attributes.title).toBe('Celebration of life video for Charles Slater');
-		expect(new URL(iframe.attributes.src).hostname).toBe('onedrive.live.com');
-		expect(iframe.attributes.width).toBe('320');
-		expect(iframe.attributes.height).toBe('320');
-		expect(iframe.attributes.loading).toBe('lazy');
-		expect(iframe.attributes.scrolling).toBe('no');
-		expect(iframe.attributes.style).toBe('max-width: 100%; border: 0;');
-		expect(Object.hasOwn(iframe.attributes, 'allowfullscreen')).toBe(true);
-		expect(renderSync(iframe).includes('Watch the video on OneDrive.')).toBe(true);
 	});
 
 	it('returns 404 for an unknown poem', async () => {

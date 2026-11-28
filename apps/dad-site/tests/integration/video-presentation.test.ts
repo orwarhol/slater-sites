@@ -17,12 +17,13 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { existsSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { ELEMENT_NODE, TEXT_NODE, parse, walkSync, type ElementNode, type Node } from 'ultrahtml';
+import { parseDocument } from 'yaml';
 
 const APP_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const POETRY_DIR = join(APP_ROOT, 'src/content/poetry');
@@ -37,7 +38,8 @@ const POEM = {
 	slug: `${FIXTURE_PREFIX}poem-${SUFFIX}`,
 	title: `Video Fixture Poem ${SUFFIX}`,
 	excerpt: `Video fixture poem excerpt ${SUFFIX}.`,
-	videoUrl: STREAM_URL,
+	// A bare embed URL must work without a poster or any other query parameters.
+	videoUrl: STREAM_URL.split('?')[0],
 };
 const NOVEL = {
 	slug: `${FIXTURE_PREFIX}novel-${SUFFIX}`,
@@ -323,6 +325,36 @@ describe('video presentation — server-rendered HTML', () => {
 		expect(metaDescription(document)).toEqual([NOVEL.synopsis]);
 	});
 
+	it('renders the published memorial with its configured Stream video and prose', async () => {
+		const slug = 'charles-slater-1932-2022';
+		const source = readFileSync(join(POETRY_DIR, `${slug}.md`), 'utf8');
+		const frontmatter = parseDocument(source.slice(4, source.indexOf('\n---', 4))).toJS();
+		const title = 'Charles Slater 1932-2022';
+		// Preserve the authored URL exactly. Query parameters are optional, including poster;
+		// adding, changing or removing them must not stale this regression.
+		expect(typeof frontmatter.videoUrl).toBe('string');
+		const url = new URL(frontmatter.videoUrl);
+		expect(url.protocol).toBe('https:');
+		expect(url.hostname).toMatch(/^customer-[a-z0-9]+\.cloudflarestream\.com$/);
+		expect(url.pathname).toMatch(/^\/[A-Za-z0-9_-]+\/iframe$/);
+
+		const document = await html(`/poetry/${slug}`);
+		const { main, article } = expectVideoShell(document, { title, slug }, 'poetry', '← Back to all poems');
+		expectStreamPlayer(document, title, frontmatter.videoUrl);
+		expect(children(article).map(node => node.attributes.class)).toEqual([
+			'video-title', 'screen-frame', 'video-prose', 'video-return',
+		]);
+		const prose = one(main, 'div', 'video-prose');
+		expect(byName(prose, 'p').map(text)).toEqual([
+			'A celebration of life was held for Charles Slater on February 25, 2023.',
+			'Watch a full-length video of the production.',
+		]);
+		for (const className of ['poem-header', 'poem-content', 'poetry-reader-surface', 'poetry-dark-reader-toggle', 'decorative-image-wrap']) {
+			expect(byClass(document, className), className).toEqual([]);
+		}
+		expect(metaDescription(document)).toEqual([frontmatter.excerpt]);
+	});
+
 	it('keeps ordinary poem and novel detail pages on their standard templates', async () => {
 		const poem = await html('/poetry/boxes-of-childhood-at-the-curb');
 		expect(byClass(poem, 'video-theater')).toEqual([]);
@@ -332,11 +364,6 @@ describe('video presentation — server-rendered HTML', () => {
 		one(poem, 'header', 'poem-header');
 		one(poem, 'div', 'poem-content');
 		expect(byName(one(poem, 'header', 'poem-header'), 'time').length).toBe(1);
-
-		const memorial = await html('/poetry/charles-slater-1932-2022');
-		expect(byClass(memorial, 'video-theater')).toEqual([]);
-		one(memorial, 'header', 'poem-header');
-		expect(new URL(one(one(memorial, 'div', 'poem-content'), 'iframe').attributes.src).hostname).toBe('onedrive.live.com');
 
 		const novel = await html('/novels-movies/cutting-in');
 		expect(byClass(novel, 'video-theater')).toEqual([]);
