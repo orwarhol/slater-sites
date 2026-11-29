@@ -4,7 +4,7 @@ synopsis: "A 2008 feature film written and directed by Charles Slater. Abducted 
 videoUrl: "https://customer-c123v39c6391mh3k.cloudflarestream.com/1d43792a688ed1c28a3d9ad5e60bac08/iframe?poster=https%3A%2F%2Fcustomer-c123v39c6391mh3k.cloudflarestream.com%2F1d43792a688ed1c28a3d9ad5e60bac08%2Fthumbnails%2Fthumbnail.jpg%3Ftime%3D18m55s%26height%3D600"
 ---
 
-2008 · Feature film · Drama · Approximately 86 minutes
+2008 · Feature film · Drama · 86 min
 
 *A child returned.*
 

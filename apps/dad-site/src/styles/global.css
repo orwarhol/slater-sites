@@ -954,6 +954,43 @@ main.video-theater ~ footer {
 	margin: 0 0 1em;
 }
 
+/* Give successive Markdown sections a little breathing room. */
+.video-theater .video-prose > h2:not(:first-child),
+.video-theater .video-prose > h3:not(:first-child) {
+	margin-top: 1.5rem;
+}
+
+/* Keep Markdown credits readable without changing tables on ordinary pages. */
+.video-theater .video-prose table {
+	width: 100%;
+	border-collapse: collapse;
+}
+
+.video-theater .video-prose th,
+.video-theater .video-prose td {
+	text-align: left;
+	vertical-align: top;
+	padding-inline-end: 0.75rem;
+}
+
+@media (min-width: 721px) {
+	.video-theater .video-prose table:has(> thead > tr > th:nth-child(2):last-child) {
+		table-layout: fixed;
+	}
+
+	.video-theater .video-prose table:has(> thead > tr > th:nth-child(2):last-child) > thead > tr > th:first-child {
+		width: 48%;
+	}
+}
+
+/* This archival poster is secondary to the film; leave other body images alone. */
+.video-theater .video-prose img[src="/the-bus-ride-2008-poster.jpg"] {
+	display: block;
+	width: 60%;
+	height: auto;
+	margin-inline: auto;
+}
+
 .video-theater .video-prose > :first-child {
 	margin-top: 0;
 }
