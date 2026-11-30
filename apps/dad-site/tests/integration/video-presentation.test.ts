@@ -2,7 +2,7 @@
  * Integration tests for the Cloudflare Stream video presentation used by poetry
  * and novels entries whose frontmatter supplies `videoUrl`.
  *
- * Writes two uniquely named, test-only entries into the real content
+ * Writes uniquely named, test-only entries into the real content
  * directories (never overwriting an existing file), starts the dev server,
  * then removes the entries in afterAll. Integration files run one at a time
  * (`--maxWorkers=1`), so suites that scan every poem never see these entries.
@@ -24,6 +24,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { ELEMENT_NODE, TEXT_NODE, parse, walkSync, type ElementNode, type Node } from 'ultrahtml';
 import { parseDocument } from 'yaml';
+import { XMLParser } from 'fast-xml-parser';
 
 const APP_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const POETRY_DIR = join(APP_ROOT, 'src/content/poetry');
@@ -38,6 +39,8 @@ const POEM = {
 	slug: `${FIXTURE_PREFIX}poem-${SUFFIX}`,
 	title: `Video Fixture Poem ${SUFFIX}`,
 	excerpt: `Video fixture poem excerpt ${SUFFIX}.`,
+	seoTitle: 'A complete SEO fixture title',
+	seoDescription: 'A separate SEO fixture description.',
 	// A bare embed URL must work without a poster or any other query parameters.
 	videoUrl: STREAM_URL.split('?')[0],
 };
@@ -51,6 +54,8 @@ const NOVEL = {
 	videoUrl: `${STREAM_URL}&letterboxColor=transparent`,
 };
 
+const BLANK_IMAGE_SLUG = `${FIXTURE_PREFIX}blank-image-${SUFFIX}`;
+
 const FIXTURES = [
 	{
 		path: join(POETRY_DIR, `${POEM.slug}.md`),
@@ -59,6 +64,8 @@ title: "${POEM.title}"
 date: 2022-11-20
 tags: ["family", "memory"]
 excerpt: "${POEM.excerpt}"
+seoTitle: "  ${POEM.seoTitle}  "
+seoDescription: "  ${POEM.seoDescription}  "
 decorativeImage: "memory"
 videoUrl: "${POEM.videoUrl}"
 ---
@@ -78,6 +85,8 @@ title: "${NOVEL.title}"
 publicationDate: 2015-10-30
 printLength: 306
 synopsis: "${NOVEL.synopsis}"
+seoTitle: "   "
+seoDescription: "   "
 purchaseLinks:
   - label: "${NOVEL.purchaseLabel}"
     url: "https://example.com/fixture-purchase"
@@ -87,6 +96,16 @@ videoUrl: "${NOVEL.videoUrl}"
 ---
 
    
+`,
+	},
+	{
+		path: join(NOVELS_DIR, `${BLANK_IMAGE_SLUG}.md`),
+		source: `---
+title: "Blank social image fixture"
+synopsis: "A video entry with whitespace in its cover image field."
+coverImage: "   "
+videoUrl: "${NOVEL.videoUrl}"
+---
 `,
 	},
 ];
@@ -173,7 +192,7 @@ afterAll(() => {
 });
 
 // ---------------------------------------------------------------------------
-// Server-rendered HTML
+// Rendered HTML
 // ---------------------------------------------------------------------------
 
 function hasClass(node: ElementNode, className: string) {
@@ -234,7 +253,7 @@ function expectStreamPlayer(document: Node, title: string, src: string) {
 	expect(text(iframe)).toBe('');
 }
 
-function expectVideoShell(document: Node, entry: { title: string; slug: string }, collection: string, backLabel: string) {
+function expectVideoShell(document: Node, entry: { title: string; slug: string; seoTitle?: string }, collection: string, backLabel: string) {
 	const body = one(document, 'body');
 	expect(byName(document, 'main').length).toBe(1);
 	const main = one(document, 'main', 'video-theater');
@@ -257,9 +276,9 @@ function expectVideoShell(document: Node, entry: { title: string; slug: string }
 	expect(active.map(node => node.attributes.href)).toEqual([`/${collection}`]);
 
 	const head = one(document, 'head');
-	expect(text(one(head, 'title'))).toBe(`${entry.title} | Charles Slater`);
+	expect(text(one(head, 'title'))).toBe(entry.seoTitle ?? `${entry.title} | Charles Slater`);
 	expect(find(head, node => node.name === 'link' && node.attributes.rel === 'canonical')
-		.map(node => node.attributes.href)).toEqual([`https://charlesslater.com/${collection}/${entry.slug}`]);
+		.map(node => node.attributes.href)).toEqual([`https://charlesslater.com/${collection}/${entry.slug}/`]);
 
 	// No auto-rendered collection UI or imagery inside the stage.
 	expect(byName(main, 'img')).toEqual([]);
@@ -271,7 +290,7 @@ const metaDescription = (document: Node) =>
 	find(one(document, 'head'), node => node.name === 'meta' && node.attributes.name === 'description')
 		.map(node => node.attributes.content);
 
-describe('video presentation — server-rendered HTML', () => {
+describe('video presentation — rendered HTML', () => {
 	it('renders a poem with videoUrl as title, player, Markdown body and back link', async () => {
 		const document = await html(`/poetry/${POEM.slug}`);
 		const { main, article } = expectVideoShell(document, POEM, 'poetry', '← Back to all poems');
@@ -299,8 +318,26 @@ describe('video presentation — server-rendered HTML', () => {
 			expect(text(script)).not.toContain('dadsite:poetry-dark-reader');
 		}
 
-		// Required metadata still feeds the head.
-		expect(metaDescription(document)).toEqual([POEM.excerpt]);
+		expect(metaDescription(document)).toEqual([POEM.seoDescription]);
+		const head = one(document, 'head');
+		for (const [attribute, name, value] of [
+			['name', 'title', POEM.seoTitle],
+			['property', 'og:title', POEM.seoTitle],
+			['property', 'og:description', POEM.seoDescription],
+			['name', 'twitter:title', POEM.seoTitle],
+			['name', 'twitter:description', POEM.seoDescription],
+		]) {
+			expect(find(head, node => node.name === 'meta' && node.attributes[attribute] === name)
+				.map(node => node.attributes.content)).toEqual([value]);
+		}
+	});
+
+	it('keeps the editorial title and excerpt in RSS when SEO overrides are set', async () => {
+		const response = await fetch(`${base}/rss.xml`);
+		expect(response.status).toBe(200);
+		const { rss } = new XMLParser().parse(await response.text());
+		const item = rss.channel.item.find((item: { link: string }) => item.link.endsWith(`/${POEM.slug}/`));
+		expect(item).toMatchObject({ title: POEM.title, description: POEM.excerpt });
 	});
 
 	it('renders a novel with videoUrl and an empty body without synopsis, cover or purchase UI', async () => {
@@ -323,6 +360,17 @@ describe('video presentation — server-rendered HTML', () => {
 		}
 
 		expect(metaDescription(document)).toEqual([NOVEL.synopsis]);
+	});
+
+	it('uses the portrait social preview when the cover image is whitespace', async () => {
+		const document = await html(`/novels-movies/${BLANK_IMAGE_SLUG}`);
+		const head = one(document, 'head');
+		for (const [attribute, name] of [['property', 'og:image'], ['name', 'twitter:image']]) {
+			expect(find(head, node => node.name === 'meta' && node.attributes[attribute] === name)
+				.map(node => node.attributes.content)).toEqual(['https://charlesslater.com/charles-portrait.jpg']);
+		}
+		expect(find(head, node => node.name === 'meta' && node.attributes.name === 'twitter:card')
+			.map(node => node.attributes.content)).toEqual(['summary']);
 	});
 
 	it('renders the published memorial with its configured Stream video and prose', async () => {

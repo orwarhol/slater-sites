@@ -1,11 +1,12 @@
 import { test, expect } from '@playwright/test';
-import { XMLParser, XMLValidator } from 'fast-xml-parser';
+import { XMLValidator } from 'fast-xml-parser';
 import {
 	captureErrors,
 	expectNoPageErrors,
 	expectWellFormedContent,
 	gotoOk,
 } from './helpers';
+import { expectFeedRedirects, expectHead, expectStaticAssets, readCollection, readRss, readSitemap } from './discovery';
 
 /**
  * Built-Worker smoke tests for ian-site.
@@ -42,137 +43,105 @@ test.describe('ian-site built worker', () => {
 		expectNoPageErrors(errors);
 	});
 
-	const publicPaths = [
-		'/',
-		'/blog/',
-		'/projects/',
-		'/gallery/',
-		'/blog/hello-world-again/',
-		'/blog/beyond-the-branching-path---building-narrative-game-engines-in-openclaw/',
-		'/projects/hattie/',
-		'/projects/alyssa-craft/',
-		'/projects/dark-love/',
-	];
 	const origin = 'https://iancharlesslater.com';
+	const lists = ['/', '/blog/', '/projects/', '/gallery/'];
+	const fallbackImage = '/blog-placeholder-1.jpg';
+	const profileImage = '/ian-slater-profile-photo.jpg';
+	const blog = readCollection<{ title: string; description: string; pubDate: string; heroImage?: string; seoDescription?: string }>('ian-site', 'blog');
+	const projects = readCollection<{ heroImage?: string }>('ian-site', 'projects');
+	const [resume] = readCollection<{ heroImage?: string; seoTitle: string; seoDescription: string }>('ian-site', 'resume');
+	const detailPages = [
+		...blog.map(({ id, data }) => ({ path: `/blog/${id}/`, image: data.heroImage?.trim() || fallbackImage })),
+		...projects.map(({ id, data }) => ({ path: `/projects/${id}/`, image: data.heroImage?.trim() || fallbackImage })),
+	];
+	const publicPaths = [...lists, ...detailPages.map(({ path }) => path)];
 
 	test.describe('ian-site native metadata and discovery', () => {
-		for (const path of [...publicPaths, '/resume/']) {
+		for (const { path, image } of [
+			...lists.map(path => ({ path, image: profileImage })),
+			...detailPages,
+			{ path: '/resume/', image: resume.data.heroImage?.trim() || fallbackImage },
+		]) {
 			test(`${path} has one consistent, production-origin head`, async ({ page, request }) => {
 				const errors = captureErrors(page);
-				await gotoOk(page, `${path}?ref=preview&i=2`);
-				const head = page.locator('head');
-				await expect(head.locator('title')).toHaveCount(1);
-				await expect(head.locator('meta[name="description"]')).toHaveCount(1);
-				await expect(head.locator('link[rel="canonical"]')).toHaveCount(1);
-				await expect(head.locator('link[rel="canonical"]')).toHaveAttribute('href', `${origin}${path}`);
-				const title = await page.title();
-				const description = await head.locator('meta[name="description"]').getAttribute('content');
-				expect(title).not.toContain('[object Object]');
-				expect(description?.length).toBeGreaterThan(0);
-				for (const [key, value] of Object.entries({
-					'title': title,
-					'og:type': 'website',
-					'og:url': `${origin}${path}`,
-					'og:title': title,
-					'og:description': description!,
-					'twitter:card': 'summary_large_image',
-					'twitter:url': `${origin}${path}`,
-					'twitter:title': title,
-					'twitter:description': description!,
-				})) {
-					const tag = head.locator(`meta[name="${key}"], meta[property="${key}"]`);
-					await expect(tag).toHaveCount(1);
-					await expect(tag).toHaveAttribute('content', value);
-				}
-				const imageTag = head.locator('meta[property="og:image"]');
-				await expect(imageTag).toHaveCount(1);
-				const image = new URL((await imageTag.getAttribute('content'))!);
-				expect(image.origin).toBe(origin);
-				const twitterImage = head.locator('meta[name="twitter:image"]');
-				await expect(twitterImage).toHaveCount(1);
-				await expect(twitterImage).toHaveAttribute('content', image.href);
-				const asset = await request.get(image.pathname);
-				expect(asset.status()).toBe(200);
-				expect(asset.headers()['content-type']).toMatch(/^image\//);
-				await expect(head.locator('link[rel="sitemap"]')).toHaveCount(1);
-				await expect(head.locator('link[rel="sitemap"]')).toHaveAttribute('href', '/sitemap-index.xml');
-				const feed = head.locator('link[rel="alternate"][type="application/rss+xml"]');
-				await expect(feed).toHaveCount(1);
-				await expect(feed).toHaveAttribute('href', `${origin}/rss.xml`);
-				await expect(feed).toHaveAttribute('title', 'Ian Slater');
+				const response = await gotoOk(page, `${path}?ref=preview&i=2`);
+				expect(response.status()).toBe(200);
+				expect(response.headers()['content-type']).toContain('text/html');
+				const card = image === fallbackImage ? 'summary_large_image' : 'summary';
+				await expectHead(page, request, { origin, path, siteTitle: 'Ian Slater', image, card });
 				expectNoPageErrors(errors);
 			});
 		}
 
-		test('generated sitemap index and all children are served and contain only canonical public pages', async ({ request, page }) => {
-			const robots = await request.get('/robots.txt');
-			expect(robots.status()).toBe(200);
-			expect(await robots.text()).toContain(`Sitemap: ${origin}/sitemap-index.xml`);
-			const parser = new XMLParser({ ignoreAttributes: false, isArray: (name) => name === 'sitemap' || name === 'url' });
-			const response = await request.get('/sitemap-index.xml');
-			expect(response.status()).toBe(200);
-			expect(response.headers()['content-type']).toContain('xml');
-			const xml = await response.text();
-			expect(XMLValidator.validate(xml)).toBe(true);
-			const index = parser.parse(xml) as { sitemapindex: { '@_xmlns': string; sitemap: Array<{ loc: string }> } };
-			expect(index.sitemapindex['@_xmlns']).toBe('http://www.sitemaps.org/schemas/sitemap/0.9');
-			expect(index.sitemapindex.sitemap.length).toBeGreaterThan(0);
-			const urls: string[] = [];
-			for (const child of index.sitemapindex.sitemap) {
-				const url = new URL(child.loc);
-				expect(url.origin).toBe(origin);
-				const response = await request.get(url.pathname);
-				expect(response.status()).toBe(200);
-				expect(response.headers()['content-type']).toContain('xml');
-				const xml = await response.text();
-				expect(XMLValidator.validate(xml)).toBe(true);
-				const parsed = parser.parse(xml) as { urlset: { '@_xmlns': string; url: Array<{ loc: string; lastmod?: string }> } };
-				expect(parsed.urlset['@_xmlns']).toBe('http://www.sitemaps.org/schemas/sitemap/0.9');
-				for (const entry of parsed.urlset.url) {
-					expect(entry.lastmod).toBeUndefined();
-					urls.push(entry.loc);
-				}
-			}
-			expect(new Set(urls).size).toBe(urls.length);
-			expect(urls).toEqual(expect.arrayContaining(publicPaths.map(path => `${origin}${path}`)));
-			for (const url of urls) {
-				const parsed = new URL(url);
-				expect(parsed.origin).toBe(origin);
-				expect(parsed.search).toBe('');
-				expect(parsed.hash).toBe('');
-				expect(parsed.pathname).not.toMatch(/\/(?:resume|feed|photography|_drafts|api|404|500)(?:\/|$)|\.xml$/);
-				const response = await page.goto(parsed.pathname);
-				expect(response?.status()).toBe(200);
-				expect(response?.headers()['content-type']).toContain('text/html');
-				await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', url);
+		test('blog and résumé SEO overrides still take precedence', async ({ page }) => {
+			const post = blog.find(({ id }) => id === 'hello-world-again')!;
+			await gotoOk(page, '/blog/hello-world-again/');
+			await expect(page.locator('main h1')).toHaveText(post.data.title);
+			await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', post.data.seoDescription!);
+			await gotoOk(page, '/resume/');
+			await expect(page).toHaveTitle(resume.data.seoTitle);
+			await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', resume.data.seoDescription);
+		});
+
+		test('generated sitemap index and all children contain exactly the canonical public pages', async ({ request, page }) => {
+			expectStaticAssets('ian-site', [...publicPaths, '/resume/', '/rss.xml']);
+			const urls = await readSitemap(request, origin);
+			expect(urls.sort()).toEqual(publicPaths.map(path => new URL(path, origin).href).sort());
+			// Check one URL per content type and each public index through the Worker.
+			for (const path of [...lists, '/blog/hello-world-again/', '/projects/hattie/']) {
+				const response = await request.get(path, { maxRedirects: 0 });
+				expect(response.status(), path).toBe(200);
+				expect(response.headers()['content-type']).toContain('text/html');
+				await page.goto(path);
+				await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', origin + path);
 				await expect(page.locator('meta[name="robots"][content*="noindex"]')).toHaveCount(0);
 			}
 		});
 
-		test('legacy XML/feed URLs redirect once through the Worker with query preservation', async ({ request }) => {
-			const parser = new XMLParser({ ignoreAttributes: false });
-			for (const [from, to] of [
-				['/sitemap.xml', '/sitemap-index.xml'],
-				['/feed', '/rss.xml'],
-				['/feed/', '/rss.xml'],
-			]) {
-				for (const query of ['', '?ref=abc']) {
-					const response = await request.get(from + query, { maxRedirects: 0 });
-					expect(response.status()).toBe(301);
-					expect(response.headers().location).toBe(to + query);
-					const target = await request.get(response.headers().location, { maxRedirects: 0 });
-					expect(target.status()).toBe(200);
-					const xml = await target.text();
-					expect(XMLValidator.validate(xml)).toBe(true);
-					if (to === '/rss.xml') {
-						expect(target.headers()['content-type']).toBe('application/rss+xml; charset=utf-8');
-						expect(parser.parse(xml)).toEqual(parser.parse(await (await request.get('/rss.xml')).text()));
-					}
-				}
+		test('built Worker RSS stays blog-only and feed aliases redirect once with query preservation', async ({ request }) => {
+			const { xml, channel } = await readRss(request);
+			expect(channel.title).toBe('Ian Slater');
+			expect(channel.link).toBe(origin + '/');
+			const expected = blog.map(({ id, data }) => ({
+				link: new URL(`/blog/${id}/`, origin).href,
+				title: data.title,
+				description: data.description.trim(),
+				pubDate: new Date(data.pubDate).toUTCString(),
+			})).sort((a, b) => Date.parse(b.pubDate) - Date.parse(a.pubDate));
+			// Ian's existing feed specifies descending dates only. Preserve that policy
+			// while comparing the full set independently of order within equal dates.
+			expect(channel.item.map(item => Date.parse(item.pubDate!))).toEqual(expected.map(item => Date.parse(item.pubDate)));
+			expect([...channel.item].sort((a, b) => a.link.localeCompare(b.link))).toEqual(
+				expected.sort((a, b) => a.link.localeCompare(b.link)).map(item => ({
+					...item,
+					guid: { '#text': item.link, '@_isPermaLink': 'true' },
+				})),
+			);
+			const representative = await request.get('/blog/hello-world-again/', { maxRedirects: 0 });
+			expect(representative.status()).toBe(200);
+			await expectFeedRedirects(request, xml);
+		});
+
+		test('legacy photography and sitemap routes remain HTTP redirects in the Worker', async ({ request }) => {
+			for (const query of ['', '?ref=abc']) {
+				const sitemap = await request.get('/sitemap.xml' + query, { maxRedirects: 0 });
+				expect(sitemap.status()).toBe(301);
+				expect(sitemap.headers().location).toBe('/sitemap-index.xml' + query);
+				const target = await request.get(sitemap.headers().location, { maxRedirects: 0 });
+				expect(target.status()).toBe(200);
+				expect(target.headers()['content-type']).toContain('xml');
+				expect(XMLValidator.validate(await target.text())).toBe(true);
+
+				const photography = await request.get('/photography' + query, { maxRedirects: 0 });
+				expect(photography.status()).toBe(301);
+				expect(photography.headers().location).toBe('/gallery' + query);
+				const gallery = await request.get(photography.headers().location);
+				expect(gallery.status()).toBe(200);
+				expect(new URL(gallery.url()).pathname).toBe('/gallery/');
+				expect(new URL(gallery.url()).search).toBe(query);
 			}
-			const photography = await request.get('/photography?ref=abc', { maxRedirects: 0 });
-			expect(photography.status()).toBe(301);
-			expect(photography.headers().location).toBe('/gallery?ref=abc');
+			const unknown = await request.get('/unmatched-page', { maxRedirects: 0 });
+			expect(unknown.status()).toBe(404);
 		});
 
 		test('gallery keyboard navigation and resume controls remain interactive', async ({ page }) => {

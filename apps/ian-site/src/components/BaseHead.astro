@@ -3,6 +3,7 @@
 // all pages through the use of the <BaseHead /> component.
 import '../styles/global.css';
 import { SITE_TITLE } from '../consts';
+import { resolveSocialImage } from '../utils/socialImage';
 
 interface Props {
 	title: string;
@@ -13,10 +14,7 @@ interface Props {
 const canonicalURL = new URL(Astro.url.pathname, Astro.site);
 
 const { title, description, image } = Astro.props;
-const ogImage = new URL(image || '/blog-placeholder-1.jpg', Astro.site);
-
-// Use summary_large_image when image exists, otherwise summary
-const twitterCard = image ? 'summary_large_image' : 'summary';
+const { url: ogImage, card: twitterCard } = resolveSocialImage(image, Astro.site);
 ---
 
 <!-- Global Metadata -->

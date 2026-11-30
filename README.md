@@ -143,17 +143,23 @@ Content goes here. Markdown is fully supported — **bold**, lists, links, etc.
 
 ## 🚢 Deployment
 
-Each app can be deployed independently to Cloudflare Pages by configuring the Git integration:
+Each personal site deploys independently to Cloudflare Workers through its Git integration:
 
 **For ian-site:**
 - Set "Root directory" to `apps/ian-site`
 - Build command: `npm run build`
-- Build output directory: `dist`
+- Deploy command: `npx wrangler deploy` (uses the Astro adapter's generated Worker and static assets)
 
 **For dad-site:**
 - Set "Root directory" to `apps/dad-site`
 - Build command: `npm run build`
-- Build output directory: `dist`
+- Deploy command: `npx wrangler deploy` (uses the Astro adapter's generated Worker and static assets)
+
+Both personal sites prerender their public HTML and `/rss.xml`. Directory indexes use trailing-slash canonical URLs, including Dad's poetry, tag, work and gallery pages. Cloudflare's default asset routing serves the canonical paths and accepts existing links without the slash. The Worker handles `/feed` and legacy redirects. An on-demand `404.astro` lets unmatched requests pass through the existing redirect middleware and returns 404 when no rule matches.
+
+Both sites advertise `/rss.xml` and `/sitemap-index.xml` in their page heads, and list the sitemap in permissive `/robots.txt` files. Ian's RSS covers the blog and his résumé is omitted from the sitemap. Dad's RSS uses poem excerpts and work synopses. Works without a publication date appear after dated items with no RSS date.
+
+Dad's social previews use the author portrait or the work's cover with a compact card. Ian's verified wide fallback uses a large card. His square and portrait images use compact cards.
 
 ## 📝 Content Collections
 
@@ -167,9 +173,11 @@ Each app can be deployed independently to Cloudflare Pages by configuring the Gi
 Nonblank `seoTitle` (the complete document title) and `seoDescription` override only head metadata; otherwise blog/projects use their title with ` | Ian Slater` and description (or project type/genre fallback).
 
 ### Dad Site Collections
-- **poetry** - Poems (schema: title, date, tags, excerpt, decorativeImage, optional videoUrl)
-- **novels** - Novels (schema: title, publicationDate, printLength, synopsis, purchaseLinks, optional videoUrl)
+- **poetry** - Poems (schema: title, date, tags, excerpt, optional decorativeImage, videoUrl, seoTitle and seoDescription)
+- **novels** - Novels and movies (schema: title, synopsis, purchaseLinks, optional publicationDate, printLength, coverImage, coverImageAlt, videoUrl, seoTitle and seoDescription)
 - **gallery** - Photography (schema: title, src, alt, date, notes, camera, location, order)
+
+Optional `seoTitle` (the complete document title) and `seoDescription` override head metadata on poem and work pages. Blank values fall back to the title with ` | Charles Slater` and the excerpt or synopsis. The editorial title, body and feed still use their existing fields.
 
 #### dad-site: Poetry content frontmatter
 
@@ -362,7 +370,7 @@ Content/path redirects are managed **in-app**, not in the Cloudflare dashboard. 
 | ian-site | `apps/ian-site/src/data/redirects.ts` |
 | dad-site | `apps/dad-site/src/data/redirects.ts` |
 
-Each file exports a typed `RedirectRule[]` array. Middleware in each app (`src/middleware.ts`) reads this registry on every incoming request and performs an exact-path or prefix redirect when a match is found. Query strings are preserved automatically.
+Each file exports a typed `RedirectRule[]` array. Middleware in each app (`src/middleware.ts`) checks this registry when a request reaches Astro and performs an exact-path or prefix redirect when a match is found. Query strings are preserved automatically.
 
 `dad-site` also auto-generates exact redirects for legacy poem URLs in the old dated formats (`/poetry/YYYY/MM/slug` and `/poetry/YYYY/M/slug`) by reading each poem's frontmatter date and mapping those paths to the current `/poetry/slug` route. You do not need to add those one-by-one.
 
@@ -425,9 +433,12 @@ Unit tests cover the redirect matching logic (`buildLookup` / `resolveRedirect`)
 npm run test:ian
 npm run test:dad
 
-# Integration tests (slower — spins up dev servers)
+# Integration tests (dev servers and Ian-site RSS preview)
 npm run test:ian:integration
 npm run test:dad:integration
+
+# Built Cloudflare Workers (includes Astro builds for all three workspaces)
+npm run test:worker
 ```
 
 When adding new redirect rules or changing the matching logic, add corresponding unit tests in each app's `tests/unit/redirects.test.ts`.
@@ -445,7 +456,7 @@ curl -I https://iancharlesslater.com/old-path
 ## 🛠️ Tech Stack
 
 - **[Astro](https://astro.build)** - Static site framework
-- **[Cloudflare Pages](https://pages.cloudflare.com)** - Hosting & deployment
+- **[Cloudflare Workers](https://workers.cloudflare.com)** - Hosting & deployment
 - **[Turndown](https://github.com/mixmark-io/turndown)** - HTML to Markdown conversion
 - **TypeScript** - Type safety
 - **npm workspaces** - Monorepo management

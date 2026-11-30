@@ -5,24 +5,22 @@ import Footer from '../../components/Footer.astro';
 import FormattedDate from '../../components/FormattedDate.astro';
 import PoetryDarkReaderToggle from '../../components/PoetryDarkReaderToggle.astro';
 import VideoPresentation from '../../components/VideoPresentation.astro';
-import { getEntry, render } from 'astro:content';
+import type { GetStaticPaths } from 'astro';
+import { getCollection, render, type CollectionEntry } from 'astro:content';
 import { slugifyTag } from '../../utils/tags';
 import { getDecorativeImageForTag } from '../../utils/decorativeImages';
 
-// Get the slug from the URL params
-const { slug } = Astro.params;
-
-// Fetch the entry at runtime
-const poem = slug ? await getEntry('poetry', slug) : undefined;
-
-// If no poem found, return 404
-if (!poem) {
-	return new Response(null, {
-		status: 404,
-		statusText: 'Not found'
-	});
+interface Props {
+	poem: CollectionEntry<'poetry'>;
 }
 
+export const getStaticPaths = (async () =>
+	(await getCollection('poetry')).map((poem) => ({
+		params: { slug: poem.id },
+		props: { poem },
+	}))) satisfies GetStaticPaths;
+
+const { poem } = Astro.props;
 const { Content } = await render(poem);
 
 const rawDecorativeImage = poem.data.decorativeImage;
@@ -35,8 +33,8 @@ const resolvedDecorativeImage = rawDecorativeImage
 <html lang="en">
 	<head>
 		<BaseHead 
-			title={`${poem.data.title} | Charles Slater`}
-			description={poem.data.excerpt}
+			title={poem.data.seoTitle?.trim() || `${poem.data.title} | Charles Slater`}
+			description={poem.data.seoDescription?.trim() || poem.data.excerpt}
 		/>
 	</head>
 	<body>

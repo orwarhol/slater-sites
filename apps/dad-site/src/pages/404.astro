@@ -1,0 +1,5 @@
+---
+// Keep the error route on demand so unmatched URLs reach redirect middleware.
+export const prerender = false;
+return new Response('Not found', { status: 404 });
+---
