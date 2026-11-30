@@ -57,7 +57,8 @@ test.describe('dad-site built worker', () => {
 			const response = await gotoOk(page, requestPath + query);
 			expect(response.status()).toBe(200);
 			expect(response.headers()['content-type']).toContain('text/html');
-			const resolved = new URL(page.url());
+			// The gallery may rewrite its selection query after navigation.
+			const resolved = new URL(response.url());
 			expect(resolved.pathname).toBe(path);
 			expect(resolved.search).toBe(query);
 			await expectHead(page, request, { origin, path, siteTitle: 'Charles Slater', image, card: 'summary' });
@@ -65,6 +66,34 @@ test.describe('dad-site built worker', () => {
 			expectNoPageErrors(errors);
 		});
 	}
+
+	// Build with TZ=America/Los_Angeles to exercise the UTC date-only contract.
+	test('prerendered calendar dates agree with editorial dates and RSS', async ({ page }) => {
+		await gotoOk(page, '/poetry/historical-perspective/');
+		await expect(page.locator('main time')).toHaveText('December 29, 2004');
+		await gotoOk(page, '/novels-movies/cutting-in/');
+		await expect(page.locator('main time')).toHaveText('October 30, 2015');
+		await gotoOk(page, '/poetry/');
+		const years = await page.locator('.year-group').evaluateAll(groups =>
+			Object.fromEntries(groups.flatMap(group => {
+				const year = group.querySelector('.year-label')?.textContent?.trim();
+				return Array.from(group.querySelectorAll('a.poem-title')).map(link => [
+					link.getAttribute('href'), year,
+				]);
+			})));
+		expect(years).toEqual(Object.fromEntries(poetry.map(({ id, data }) => [
+			`/poetry/${id}`, String(new Date(data.date).getUTCFullYear()),
+		])));
+		await gotoOk(page, '/poetry/tags/family/');
+		const tagYears = await page.locator('a.poem-link').evaluateAll(links =>
+			Object.fromEntries(links.map(link => [link.getAttribute('href'),
+				link.parentElement?.querySelector('.tag-poem-year')?.textContent?.trim(),
+			])));
+		expect(tagYears).toEqual(Object.fromEntries(poetry.filter(({ data }) =>
+			(data.tags ?? []).some(tag => tag.trim().toLowerCase() === 'family')).map(({ id, data }) => [
+			`/poetry/${id}`, `/ ${new Date(data.date).getUTCFullYear()}`,
+		])));
+	});
 
 	test('sitemap matches the built public HTML for every poem, work and tag', async ({ request }) => {
 		// One archive per routable tag slug, including any spelling variants that collapse to that slug.

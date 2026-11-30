@@ -57,7 +57,7 @@ poemsWithTag.sort((a, b) => a.data.date.valueOf() - b.data.date.valueOf());
 				) : (
 					<ul class="tag-poems-list">
 						{poemsWithTag.map(poem => {
-							const year = poem.data.date ? new Date(poem.data.date).getFullYear() : null;
+							const year = poem.data.date ? poem.data.date.getUTCFullYear() : null;
 							const hasValidYear = year && !Number.isNaN(year);
 							const hasExcerpt = poem.data.excerpt && poem.data.excerpt.trim().length > 0;
 							

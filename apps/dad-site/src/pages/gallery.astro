@@ -13,14 +13,14 @@ function getDateForSorting(dateValue: Date | number | string | undefined): Date 
 	if (dateValue instanceof Date) return dateValue;
 	// Year as number or string
 	const year = typeof dateValue === 'number' ? dateValue : parseInt(dateValue, 10);
-	return new Date(year, 0, 1); // January 1 of that year
+	return new Date(Date.UTC(year, 0, 1)); // January 1 of that year
 }
 
 // Helper to format date for display
 function formatDate(dateValue: Date | number | string | undefined): string | undefined {
 	if (!dateValue) return undefined;
 	if (dateValue instanceof Date) {
-		return dateValue.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+		return dateValue.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' });
 	}
 	// Year-only: display as just the year
 	return String(dateValue);
