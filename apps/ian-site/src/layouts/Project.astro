@@ -14,7 +14,7 @@ const { title, date, type, genre, pages, description, heroImage, seoTitle, seoDe
 	<head>
 		<BaseHead 
 			title={seoTitle?.trim() || `${title} | Ian Slater`}
-			description={seoDescription?.trim() || description || `${type} - ${genre.join(', ')}`}
+			description={seoDescription?.trim() || description?.trim() || `${type} - ${genre.join(', ')}`}
 			image={heroImage}
 		/>
 		<style>

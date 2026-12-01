@@ -14,7 +14,7 @@ const MAX_DISPLAYED_TAGS = 3;
 // Group poems by year (oldest first)
 const poemsByYear: Record<number, typeof poems> = {};
 poems.forEach(poem => {
-	const year = new Date(poem.data.date).getFullYear();
+	const year = poem.data.date.getUTCFullYear();
 	if (!poemsByYear[year]) {
 		poemsByYear[year] = [];
 	}

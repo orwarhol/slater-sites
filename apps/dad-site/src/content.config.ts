@@ -9,6 +9,8 @@ const poetry = defineCollection({
 		date: z.coerce.date(),
 		tags: z.array(z.string()).default([]),
 		excerpt: z.string(),
+		seoTitle: z.string().optional(),
+		seoDescription: z.string().optional(),
 		decorativeImage: z.string().optional(),
 		videoUrl: streamVideoUrl.optional(),
 	}),
@@ -21,6 +23,8 @@ const novels = defineCollection({
 		publicationDate: z.coerce.date().optional(),
 		printLength: z.number().optional(),
 		synopsis: z.string(),
+		seoTitle: z.string().optional(),
+		seoDescription: z.string().optional(),
 		purchaseLinks: z.array(z.object({
 			label: z.string(),
 			url: z.string(),
