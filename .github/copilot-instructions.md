@@ -24,6 +24,6 @@ Work within the requested app or shared files. These Astro and TypeScript sites 
 
 - Consolidate all open Dependabot updates across workspaces into one PR. Run `npm audit` and address open Dependabot security alerts in the same change. Never merge individual Dependabot PRs. Close superseded originals only when authorized.
 - Keep transitive security overrides in the root `package.json`. Check the dependency tree and use nested overrides where consumers need incompatible versions.
-- When changing overrides, regenerate the root lockfile from scratch in a clean checkout with `npm install --package-lock-only`. Inspect the resolved versions and unrelated churn, rerun `npm audit` and follow the README's Linux clean-install checks.
+- When changing overrides, regenerate the root lockfile from scratch in a clean checkout with `npm install --package-lock-only`. Inspect the resolved versions and unrelated churn, rerun `npm audit` and follow the README’s lockfile verification steps from the repository root.
 
 Follow the [GitHub Community Guidelines](https://docs.github.com/en/site-policy/github-terms/github-community-guidelines).

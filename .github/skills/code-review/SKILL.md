@@ -16,7 +16,7 @@ Select only the relevant checks.
 - **Both personal sites** — Verify that gallery links still accept slugs and one-based numbers. For URL changes, check canonical, RSS and sitemap destinations, redirect status and query preservation, and a genuine 404. A static asset may satisfy a request before middleware runs.
 - **Global Field Guide** — Distinguish a physical translation from an inherited guide. Check both the requested edition and the source shown to readers. For example, a missing Canadian French guide should try French from France before US English. Preserve system metadata.
 - **UI** — Look for clipped content, lost keyboard access, invisible focus, missing alternatives, contrast problems and motion that ignores user preferences.
-- **Shared changes** — Trace each affected workspace. Check whether a future change to one rule now requires editing multiple independent copies. For build changes, check app-local installs, generated assets and the built Worker tests.
+- **Shared changes** — Trace each affected workspace. Check whether a future change to one rule now requires editing multiple independent copies. For build changes, check the root workspace install, each affected app’s build output and the built Worker tests.
 
 ## Report useful findings
 

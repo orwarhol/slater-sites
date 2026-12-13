@@ -29,7 +29,7 @@ Use Node.js 22.23.4 (pinned in each app’s `.node-version`) and npm 10.9.2, mat
 
 Use `npm run test:ian:playwright` for Ian’s résumé interactions on the Astro dev server. Use `npm run test:worker` to build all three apps and run Playwright against their local Workers. Both suites need Chromium.
 
-After changing the shared lockfile, run `npm clean-install --progress=false` on Linux in a clean checkout from the root and each app directory. `npm run test:ian` also checks the native Satteri packages' optional lockfile metadata.
+After changing `package-lock.json`, run `npm clean-install --progress=false` once from the repository root in a clean Linux checkout. This installs all three workspaces from the shared lockfile. Then run `npm run test:ian` to check the optional dependency metadata for Satteri’s native packages.
 
 ## 🎨 Features
 

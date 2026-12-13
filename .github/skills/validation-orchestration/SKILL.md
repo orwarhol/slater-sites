@@ -19,7 +19,7 @@ Use the [root setup instructions](../../../README.md) and confirm scripts agains
 - **Code or content** — Run relevant tests and build affected apps. Builds include `astro check`. Dad's build starts with the decorative image validator. For a quick registry check use `npm run validate:decorative-images --workspace=dad-site`.
 - **Interactive UI** — Exercise changed routes in Playwright, including keyboard use and responsive states. `npm run test:ian:playwright` runs Ian's dev-server browser suite. Check which interactions the specs actually cover.
 - **Worker routing, rendering, discovery or deployment inputs** — Use `npm run test:worker`. It builds all three apps and runs Playwright against local Wrangler servers using the generated Worker configurations. Check coverage in [the smoke specs](../../../tests/worker-smoke). Skip duplicate builds on unchanged inputs. Verify any new behavior the existing specs miss.
-- **Shared lockfile** — Follow the README's clean-install checks and run `npm run test:ian` for platform metadata. Check all affected workspaces.
+- **Shared lockfile** — Follow the README’s root clean-install and `npm run test:ian` steps. Run the relevant checks for each affected workspace.
 
 ## Recover and report
 
