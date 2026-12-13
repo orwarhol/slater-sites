@@ -1,72 +1,53 @@
 # Slater Sites Monorepo
 
-This monorepo contains two personal Astro websites:
-- **ian-site** - Ian Slater's personal website (writing, filmmaking, photography)
-- **dad-site** - Charles Slater's website (poetry and novels)
+Three Astro sites share npm workspaces and a root lockfile. Each app has its own build, content and Cloudflare Worker.
 
 ## 🚀 Project Structure
 
-This is an npm workspaces monorepo with the following structure:
+| Workspace | Content | Rendering |
+| --- | --- | --- |
+| [Ian Site](apps/ian-site) | Ian Slater’s writing, projects, photography and résumé | Prerendered pages with runtime redirects |
+| [Dad Site](apps/dad-site) | Charles Slater’s poetry, novels, movies and photography | Prerendered pages with runtime redirects |
+| [Global Field Guide](apps/global-field-guide/README.md) | Travel guides in regional editions | Server-rendered pages with locale fallback |
 
-```
-slater-sites/
-├── apps/
-│   ├── ian-site/          # Ian's personal site
-│   │   ├── src/
-│   │   │   ├── content/
-│   │   │   │   ├── blog/      # Blog posts
-│   │   │   │   ├── projects/  # Screenplays and film projects
-│   │   │   │   └── gallery/   # Photography gallery
-│   │   │   └── pages/
-│   │   └── package.json
-│   └── dad-site/          # Charles's site
-│       ├── src/
-│       │   ├── content/
-│       │   │   ├── poetry/    # Poetry collection
-│       │   │   ├── novels/    # Novel descriptions
-│       │   │   └── gallery/   # Photography gallery
-│       │   └── pages/
-│       └── package.json
-├── scripts/
-└── package.json           # Root package with workspace config
-```
+Within each app, start with `src/pages/` for routes, `src/content/` for entries and `src/content.config.ts` for collection schemas. App tests live in each workspace’s `tests/` directory. [Worker smoke tests](tests/worker-smoke) cover the three production builds.
+
+## Working with coding agents
+
+[AGENTS.md](AGENTS.md) points to the [repository instructions](.github/copilot-instructions.md) and their guide to implementation, code review and validation skills. Use the [PR template](.github/pull_request_template.md) to summarize the outcome and what you verified.
 
 ## 🧞 Commands
 
-Use Node.js 22.23.4 (also pinned in each app's `.node-version`) and npm 10.9.2, matching the observed Dad-site Cloudflare build. Run commands from the root unless noted:
+Use Node.js 22.23.4 (pinned in each app’s `.node-version`) and npm 10.9.2, matching the observed Dad Site Cloudflare build. Run `npm ci` at the repository root to install the locked dependencies. Run the following commands from the root.
+
+| Task | Ian Site | Dad Site | Global Field Guide |
+| --- | --- | --- | --- |
+| Start Astro locally | `npm run dev:ian` | `npm run dev:dad` | `npm run dev:global` |
+| Run unit tests | `npm run test:ian` | `npm run test:dad` | `npm run test:global` |
+| Run integration tests | `npm run test:ian:integration` | `npm run test:dad:integration` | — |
+| Check and build | `npm run build:ian` | `npm run build:dad` | `npm run build:global` |
+
+Use `npm run test:ian:playwright` for Ian’s résumé interactions on the Astro dev server. Use `npm run test:worker` to build all three apps and run Playwright against their local Workers. Both suites need Chromium.
 
 After changing the shared lockfile, run `npm clean-install --progress=false` on Linux in a clean checkout from the root and each app directory. `npm run test:ian` also checks the native Satteri packages' optional lockfile metadata.
 
-| Command                | Action                                        |
-| :--------------------- | :-------------------------------------------- |
-| `npm install`          | Install dependencies for all workspaces       |
-| `npm run dev:ian`      | Start ian-site dev server at `localhost:4321` |
-| `npm run dev:dad`      | Start dad-site dev server at `localhost:4321` |
-| `npm run build:ian`    | Build ian-site for production                 |
-| `npm run build:dad`    | Build dad-site for production                 |
-
 ## 🎨 Features
 
-### Ian Site Features
-- **Homepage:** Bio and introduction
-- **Projects:** Screenplays, short films, and other writing projects
-- **Blog:** Scaffolded but not populated (ready for future content)
-- **Gallery:** Photography viewer with keyboard navigation
-- **Resume:** Immersive presentation-style resume applet at `/resume`
+### Ian Site
 
-### Dad Site (apps/dad-site)
-- **Homepage:** Author bio with navigation cards
-- **Poetry:** Collection of 68+ poems with tags and dates
-- **Novels and Movies:** 5 novels with synopses and purchase links (route: `/novels-movies/`)
-- **Gallery:** Photography viewer with keyboard navigation
+The home page introduces Ian and highlights his latest project. The site includes creative projects, a [blog](apps/ian-site/src/content/blog) with a dedicated RSS feed, a photography gallery and a presentation-style résumé at `/resume`.
 
-### Gallery Features (both sites)
-- Single-photo viewer with metadata sidebar
-- Prev/Next navigation buttons
-- Keyboard support (Left/Right arrow keys)
-- Shareable URLs via query parameter (`?i=NUMBER`)
-- Sorting: order field → date → title
-- Responsive design
+### Dad Site
+
+The home page pairs the author bio with a photo carousel. Browse poems by year or tag, explore novels and movies at `/novels-movies/` or open the photography gallery. Poems and works can include a video presentation.
+
+### Global Field Guide
+
+Choose a regional edition to browse travel guides. When a translation is missing, the page identifies the edition supplying the text. See the [app README](apps/global-field-guide/README.md) for the fallback order and route examples.
+
+### Galleries on the personal sites
+
+Use the previous and next buttons or the left and right arrow keys. The viewer shows one photo with its metadata and updates the URL for sharing. The `i` query parameter matches a photo slug first and otherwise accepts a one-based position, such as `?i=2`. Photos sort by order, then date, then title.
 
 ### Resume Applet (ian-site — `/resume`)
 
@@ -143,17 +124,9 @@ Content goes here. Markdown is fully supported — **bold**, lists, links, etc.
 
 ## 🚢 Deployment
 
-Each personal site deploys independently to Cloudflare Workers through its Git integration:
+Each Cloudflare Worker builds from its own app directory (`apps/ian-site`, `apps/dad-site` or `apps/global-field-guide`). The app’s `npm run build` runs Astro checks, builds into `dist/` and copies `.assetsignore` during postbuild. Dad Site also validates decorative images before Astro checks.
 
-**For ian-site:**
-- Set "Root directory" to `apps/ian-site`
-- Build command: `npm run build`
-- Deploy command: `npx wrangler deploy` (uses the Astro adapter's generated Worker and static assets)
-
-**For dad-site:**
-- Set "Root directory" to `apps/dad-site`
-- Build command: `npm run build`
-- Deploy command: `npx wrangler deploy` (uses the Astro adapter's generated Worker and static assets)
+The personal sites use `npx wrangler deploy` from their app directories through the Cloudflare Git integration. Global Field Guide uses Astro’s server output. See its [Worker setup](apps/global-field-guide/README.md#cloudflare-worker--application-setup) for configuration.
 
 Both personal sites prerender their public HTML and `/rss.xml`. Directory indexes use trailing-slash canonical URLs, including Dad's poetry, tag, work and gallery pages. Cloudflare's default asset routing serves the canonical paths and accepts existing links without the slash. The Worker handles `/feed` and legacy redirects. An on-demand `404.astro` lets unmatched requests pass through the existing redirect middleware and returns 404 when no rule matches.
 
@@ -163,19 +136,24 @@ Dad's social previews use the author portrait or the work's cover with a compact
 
 ## 📝 Content Collections
 
+### Global Field Guide collection
+
+The `guides` loader reads `src/content/guides/{locale}/{slug}.md` within the workspace. The [locale model](apps/global-field-guide/src/lib/locales.ts) defines editions and fallback order. The [guide helpers](apps/global-field-guide/src/lib/guides.ts) group translations by slug and resolve missing editions.
+
 ### Ian Site Collections
-- **blog** - Blog posts (schema: title, description, pubDate, heroImage, optional seoTitle and seoDescription)
-- **projects** - Creative projects (schema: title, date, type, genre, pages, description, heroImage, optional seoTitle and seoDescription)
+- **blog** — Posts require `title`, `description` and `pubDate`. Optional fields include `updatedDate`, `heroImage`, `seoTitle` and `seoDescription`.
+- **resume** — The [MDX deck](apps/ian-site/src/content/resume/resumeDeck.mdx) supplies the résumé slides.
+- **projects** — Projects require `title`, `date` and `type`. `genre` defaults to an empty list. Optional fields include `pages`, `description`, `heroImage`, `seoTitle` and `seoDescription`.
   - Expected values for project Type: 'feature screenplay' | 'short screenplay' | 'TV script' | 'novel' | 'feature film' | 'short film'
   - Note: `description` and `heroImage` are SEO-only fields (not rendered on project pages)
-- **gallery** - Photography (schema: title, src, alt, date, notes, camera, location, order)
+- **gallery** — Photos require `title`, `src` and `alt`. Optional fields include `date`, `notes`, `camera`, `location`, `order` and `slug`.
 
 Nonblank `seoTitle` (the complete document title) and `seoDescription` override only head metadata; otherwise blog/projects use their title with ` | Ian Slater` and description (or project type/genre fallback).
 
 ### Dad Site Collections
-- **poetry** - Poems (schema: title, date, tags, excerpt, optional decorativeImage, videoUrl, seoTitle and seoDescription)
-- **novels** - Novels and movies (schema: title, synopsis, purchaseLinks, optional publicationDate, printLength, coverImage, coverImageAlt, videoUrl, seoTitle and seoDescription)
-- **gallery** - Photography (schema: title, src, alt, date, notes, camera, location, order)
+- **poetry** — Poems require `title`, `date` and `excerpt`. `tags` defaults to an empty list. Optional fields include `decorativeImage`, `videoUrl`, `seoTitle` and `seoDescription`.
+- **novels** — Novels and movies require `title` and `synopsis`. `purchaseLinks` defaults to an empty list. Optional fields include `publicationDate`, `printLength`, `coverImage`, `coverImageAlt`, `videoUrl`, `seoTitle` and `seoDescription`.
+- **gallery** — Photos require `title`, `src` and `alt`. Optional fields include `date`, `notes`, `camera`, `location`, `order` and `slug`.
 
 Optional `seoTitle` (the complete document title) and `seoDescription` override head metadata on poem and work pages. Blank values fall back to the title with ` | Charles Slater` and the excerpt or synopsis. The editorial title, body and feed still use their existing fields.
 
@@ -183,14 +161,14 @@ Optional `seoTitle` (the complete document title) and `seoDescription` override 
 
 The schema lives in `apps/dad-site/src/content.config.ts`.
 
-**Complete frontmatter example:**
+**Example frontmatter**
 
 ```yaml
 ---
 title: "My Poem Title"
 date: 2023-04-01
 tags: ["nature"]
-excerpt: "A short one- or two-sentence teaser shown on the poetry listing page."
+excerpt: "A short description for tag pages, the RSS feed and default page metadata."
 decorativeImage: "Theatre"
 ---
 ```
@@ -288,7 +266,7 @@ An unreferenced registry key is reported as a warning. A key used only by `decor
 
 The schema lives in `apps/dad-site/src/content.config.ts`.
 
-**Complete frontmatter example:**
+**Example frontmatter**
 
 ```yaml
 ---
@@ -361,7 +339,7 @@ videoUrl: "https://customer-<CUSTOMER_CODE>.cloudflarestream.com/<VIDEO_ID>/ifra
 
 ## 🔀 Redirect Management
 
-Content/path redirects are managed **in-app**, not in the Cloudflare dashboard. Each app owns its own redirect rules so they can be reviewed, edited, and version-controlled alongside the content they describe.
+Ian Site and Dad Site each manage content redirects in the repository alongside the affected pages. The following registries apply to the two personal sites.
 
 ### Where redirect rules live
 
@@ -441,7 +419,7 @@ npm run test:dad:integration
 npm run test:worker
 ```
 
-When adding new redirect rules or changing the matching logic, add corresponding unit tests in each app's `tests/unit/redirects.test.ts`.
+When adding new redirect rules or changing the matching logic, add corresponding unit tests in the affected app's `tests/unit/redirects.test.ts`.
 
 ### Testing after deploy
 
@@ -455,7 +433,7 @@ curl -I https://iancharlesslater.com/old-path
 
 ## 🛠️ Tech Stack
 
-- **[Astro](https://astro.build)** - Static site framework
+- **[Astro](https://astro.build)** - Prerendering and server rendering
 - **[Cloudflare Workers](https://workers.cloudflare.com)** - Hosting & deployment
 - **[Turndown](https://github.com/mixmark-io/turndown)** - HTML to Markdown conversion
 - **TypeScript** - Type safety
