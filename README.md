@@ -2,6 +2,8 @@
 
 Three Astro sites share npm workspaces and a root lockfile. Each app has its own build, content and Cloudflare Worker.
 
+See the [changelog](CHANGELOG.md) for significant changes, compatibility decisions and links to the merged work.
+
 ## 🚀 Project Structure
 
 | Workspace | Content | Rendering |
