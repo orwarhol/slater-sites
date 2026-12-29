@@ -18,7 +18,7 @@ import { fileURLToPath } from "node:url";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const APP_ROOT = resolve(__dirname, "../..");
-const PORT = 4322;
+const PORT = 4392;
 const BASE = `http://localhost:${PORT}`;
 
 // ---------------------------------------------------------------------------
