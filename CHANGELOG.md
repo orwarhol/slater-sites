@@ -6,7 +6,7 @@ For a significant change, add a short entry in the same PR. Record the affected 
 
 ## Unreleased
 
-### Shared SVG selector resolution · PR pending
+### Shared SVG selector resolution · [PR #221](https://github.com/orwarhol/slater-sites/pull/221)
 
 Scoped `css-select` 7.0.0 to SVGO 4.1.0, resolving its `domutils` 3.2.2 copy to 4.1.2 without moving unrelated dependencies. The previous selector cannot safely use domutils 4 alone: an ordinary default-adapter query fails. On Node 22.23.4, the new selector passes that query and Astro's SVG style-inlining check, consistent with the selector checks in [PR #218](https://github.com/orwarhol/slater-sites/pull/218).
 
