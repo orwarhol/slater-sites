@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 type LockPackage = {
 	version?: string;
 	optional?: boolean;
+	libc?: string[];
 	optionalDependencies?: Record<string, string>;
 };
 
@@ -35,6 +36,12 @@ describe("Satteri platform dependencies in the shared lockfile", () => {
 		expect(binaries.length).toBeGreaterThan(0);
 		for (const [location, entry] of binaries) {
 			expect(entry.optional, location).toBe(true);
+			const linuxVariant = location.match(/\/satteri-linux-(?:arm64|x64)-(gnu|musl)$/);
+			if (linuxVariant) {
+				expect(entry.libc, location).toEqual([
+					linuxVariant[1] === "gnu" ? "glibc" : "musl",
+				]);
+			}
 		}
 
 		const owners = entries.filter(([location]) =>

@@ -4,6 +4,16 @@ Selected changes to `main`, newest first. Historical dates are UTC merge dates. 
 
 For a significant change, add a short entry in the same PR. Record the affected area, why it changed, the checks that mattered and any remaining limitation or condition for removing a workaround. Link the PR once its number is known. Use the PR number until the merge date and commit are available. Record reversals as new entries.
 
+## Unreleased
+
+### Shared SVG selector resolution · [PR #221](https://github.com/orwarhol/slater-sites/pull/221)
+
+Scoped `css-select` 7.0.0 to SVGO 4.1.0, resolving its `domutils` 3.2.2 copy to 4.1.2 without moving unrelated dependencies. The previous selector cannot safely use domutils 4 alone: an ordinary default-adapter query fails. On Node 22.23.4, the new selector passes that query and Astro's SVG style-inlining check, consistent with the selector checks in [PR #218](https://github.com/orwarhol/slater-sites/pull/218).
+
+For this change only, the owner authorized a seeded-lock exception: npm 11.19.1 generated the targeted update with `npm update css-select --package-lock-only --progress=false --prefer-offline`; Node 22.23.4/npm 10.9.2 still performs the clean install without rewriting it. On the baseline as well as the candidate, a from-scratch npm 10.9.2 resolution hit Arborist `edgesOut` while resolving optional Vitest peers; that resolver error is not itself an SVG consumer failure. Its seeded update removed native `libc` metadata, while from-scratch alternatives introduced unrelated graph churn. The targeted npm 11 result preserved all 34 `libc` entries and the Satteri guard added in [61bb1bb](https://github.com/orwarhol/slater-sites/commit/61bb1bbf47636ef9e8f601819cfffd301acf4e13). PR #218 also used a targeted generated graph to preserve native metadata. This exception does not change the repository's normal regeneration rule.
+
+The shared-lock and native-platform tests, all workspace units, full and production audits, Ian and Dad integration, Ian browser tests, three builds and 40 built-Worker checks passed. The first Worker browser run lacked its matching browser; the browser stage passed after installing that browser in the disposable clone cache. SVGO uses a separate selector adapter when optimizing SVGs, and its installed browser bundle is prebuilt; neither is changed by the npm graph override. No bundle markers were found in the generated site outputs, and these configurations do not enable Astro's SVG optimizer. Reassess that boundary if SVG optimization or external SVG inputs are introduced. Remove the scoped override and its lockfile guard when a compatible upstream selector is supplied natively; roll back the manifest and lockfile together if compatibility regresses.
+
 ## 2026-12-29
 
 ### Ian Site redirect tests · [PR #219](https://github.com/orwarhol/slater-sites/pull/219) · [ed04634](https://github.com/orwarhol/slater-sites/commit/ed04634f5808ca90d979a0fca8910b85afa437e6)
